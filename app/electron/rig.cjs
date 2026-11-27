@@ -521,3 +521,24 @@ module.exports = {
   buildIcomFrame,
   digits,
 };
+
+// ---- NEVER-ASSERT-LINES --------------------------------------------------
+// Opening a serial port asserts RTS/DTR by default. Many CAT/PTT interfaces use
+// DTR or RTS as the CW key or PTT line, so we force both low right after open.
+(function forceIdleControlLines() {
+  try {
+    const sp = require('serialport');
+    const Ctor = sp.SerialPort || sp;
+    if (!Ctor || !Ctor.prototype || Ctor.prototype.__deepcwPatched) return;
+    const origOpen = Ctor.prototype.open;
+    Ctor.prototype.open = function patchedOpen(callback) {
+      return origOpen.call(this, (err) => {
+        if (!err) {
+          try { this.set({ rts: false, dtr: false }, () => {}); } catch { /* ignore */ }
+        }
+        if (typeof callback === 'function') callback(err);
+      });
+    };
+    Ctor.prototype.__deepcwPatched = true;
+  } catch { /* serialport not available */ }
+})();
