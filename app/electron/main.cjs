@@ -796,8 +796,13 @@ function registerIpcHandlers() {
   });
 
   // ---- Rig control (CAT) -------------------------------------------------
-  ipcMain.handle('deepcw:rig-list', () => rig.list());
-  ipcMain.handle('deepcw:rig-connect', (_event, config) => rig.connect(config));
+  ipcMain.handle('deepcw:rig-list', () => listAllSerialPorts());
+  ipcMain.handle('deepcw:rig-connect', (_event, config) => {
+    const safe = { ...(config || {}) };
+    const ms = Number(safe.pollMs);
+    safe.pollMs = Math.min(5000, Math.max(200, Number.isFinite(ms) ? ms : 800));
+    return rig.connect(safe);
+  });
   ipcMain.handle('deepcw:rig-disconnect', () => rig.disconnect());
   ipcMain.handle('deepcw:rig-status', () => rig.status());
   ipcMain.handle('deepcw:rig-set-frequency', (_event, hz) =>
@@ -938,3 +943,102 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 }
+
+// VSPE / some virtual COM ports never show up in SetupAPI, so they are missing
+// from SerialPort.list(). Merge that list with the registry's SERIALCOMM map.
+function listAllSerialPorts() {
+  return rig.list().then((ports) => {
+    const seen = new Map(ports.map((p) => [String(p.path).toUpperCase(), p]));
+    try {
+      const { execSync } = require('node:child_process');
+      const out = execSync('reg query "HKLM\\HARDWARE\\DEVICEMAP\\SERIALCOMM"', {
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      for (const line of out.split(/\r?\n/)) {
+        const m = /(COM\d+)\s*$/i.exec(line.trim());
+        if (!m) continue;
+        const name = m[1].toUpperCase();
+        if (seen.has(name)) continue;
+        seen.set(name, {
+          path: name,
+          manufacturer: 'registry',
+          description: 'virtual port (registry)',
+          serialNumber: '',
+          pnpId: '',
+          locationId: '',
+          productId: '',
+          vendorId: '',
+        });
+      }
+    } catch { /* registry not readable */ }
+    return [...seen.values()].sort((a, b) =>
+      String(a.path).localeCompare(String(b.path), 'en', { numeric: true }),
+    );
+  });
+}
+
+// ---- N1MM-BROADCAST ------------------------------------------------------
+// Listen to N1MM's "Broadcast Data" (RadioInfo) so the app can show the rig
+// frequency without touching the serial port (N1MM may use DTR for CW).
+(function startN1mmBroadcast() {
+  const dgram = require('node:dgram');
+  const sock = dgram.createSocket('udp4');
+  let last = 0;
+  sock.on('message', (buf) => {
+    const text = buf.toString('utf8');
+    if (!text.includes('RadioInfo')) return;
+    const grab = (tag) => {
+      const m = new RegExp('<' + tag + '>([^<]*)</' + tag + '>').exec(text);
+      return m ? m[1].trim() : null;
+    };
+    const raw = grab('Freq') || grab('TXFreq');
+    const freqKhz = raw ? Number.parseFloat(raw) : NaN;
+    if (!Number.isFinite(freqKhz) || freqKhz <= 0) return;
+    // N1MM broadcasts kHz (14025.0); a few setups already send Hz
+    const hz = freqKhz < 1e6 ? Math.round(freqKhz * 1000) : Math.round(freqKhz);
+    if (Date.now() - last < 100) return;
+    last = Date.now();
+    const payload = {
+      connected: true,
+      port: 'N1MM',
+      protocol: 'n1mm',
+      mode: grab('Mode') || 'CW',
+      frequency: hz,
+      ptt: false,
+      error: null,
+    };
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('deepcw:rig-status', payload);
+    }
+  });
+  sock.on('error', () => {});
+  try {
+    sock.bind(12060, '0.0.0.0');
+  } catch { /* port busy: ignore */ }
+  app.on('will-quit', () => {
+    try { sock.close(); } catch { /* already closed */ }
+  });
+})();
+
+// ---- SERIAL-GUARD --------------------------------------------------------
+// A serial port that disappears (or an unresponsive virtual port with a very
+// fast poll) must not kill the main process and leave the UI dead.
+process.on('uncaughtException', (error) => {
+  console.error('[deepcw] uncaught:', error && error.message ? error.message : error);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[deepcw] unhandled rejection:', reason);
+});
+try {
+  const sp = require('serialport');
+  const Ctor = sp.SerialPort || sp;
+  if (Ctor && Ctor.prototype && !Ctor.prototype.__deepcwErrorGuard) {
+    const origOpen = Ctor.prototype.open;
+    Ctor.prototype.open = function guardedOpen(callback) {
+      try { this.on('error', () => {}); } catch { /* ignore */ }
+      return origOpen.call(this, callback);
+    };
+    Ctor.prototype.__deepcwErrorGuard = true;
+  }
+} catch { /* serialport missing */ }
