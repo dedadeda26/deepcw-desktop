@@ -2,7 +2,7 @@
   "name": "deepcw-desktop",
   "productName": "DeepCW Desktop",
   "private": true,
-  "version": "0.9.6",
+  "version": "0.9.7",
   "description": "Local desktop build of the DeepCW neural CW decoder",
   "author": "DeepCW Desktop local build",
   "repository": {
@@ -62,7 +62,10 @@
       "build/icon.ico",
       "package.json",
       "node_modules/serialport/**/*",
-      "node_modules/@serialport/**/*"
+      "node_modules/@serialport/**/*",
+      "!dist/models/**",
+      "!dist/models/**/*",
+      "!public/models/**"
     ],
     "asar": true,
     "asarUnpack": [

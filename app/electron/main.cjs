@@ -144,6 +144,16 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+// Folders the user may drop the model files into (models are no longer
+// bundled with the app - they must be obtained from the author's official
+// channels).
+function userModelDirs() {
+  const dirs = [];
+  try { dirs.push(path.join(app.getPath('userData'), 'models')); } catch { /* ignore */ }
+  try { dirs.push(path.join(path.dirname(app.getPath('exe')), 'models')); } catch { /* ignore */ }
+  return dirs;
+}
+
 function resolveAssetPath(requestUrl) {
   let pathname;
   try {
@@ -157,10 +167,22 @@ function resolveAssetPath(requestUrl) {
   }
 
   const resolved = path.normalize(path.join(DIST_DIR, pathname));
-  if (!resolved.startsWith(DIST_DIR + path.sep) && resolved !== DIST_DIR) {
-    return null;
+  if (resolved.startsWith(DIST_DIR + path.sep) || resolved === DIST_DIR) {
+    return resolved;
   }
-  return resolved;
+
+  // Models are not redistributed anymore: look for them in the user data
+  // folder (or next to the executable) instead of the app package.
+  if (pathname.startsWith('/models/')) {
+    const name = path.basename(pathname);
+    for (const dir of userModelDirs()) {
+      const candidate = path.join(dir, name);
+      if (fs.existsSync(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return null;
 }
 
 function sendFile(res, filePath) {
@@ -904,6 +926,9 @@ if (!app.requestSingleInstanceLock()) {
     try {
       const port = await startAssetServer();
       createWindow(port);
+      setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) checkModelsAtStartup(mainWindow);
+      }, 1500);
     } catch (error) {
       dialog.showErrorBox(
         'DeepCW Desktop failed to start',
@@ -1042,3 +1067,30 @@ try {
     Ctor.prototype.__deepcwErrorGuard = true;
   }
 } catch { /* serialport missing */ }
+
+// ---- MODEL-HINT ----------------------------------------------------------
+// Tell the user where to put the models the first time the app starts without
+// them (they are no longer bundled, at the author's request).
+function checkModelsAtStartup(mainWindow) {
+  const dir = userModelDirs()[0];
+  let count = 0;
+  try {
+    count = fs.readdirSync(dir).filter((f) => f.endsWith('.onnx')).length;
+  } catch { /* folder does not exist yet */ }
+  if (count > 0) return;
+  try { fs.mkdirSync(dir, { recursive: true }); } catch { /* ignore */ }
+  const { dialog } = require('electron');
+  dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'DeepCW Desktop',
+    message: '未找到模型文件',
+    detail:
+      '本软件不随安装包分发模型文件（应作者要求）。\\n\\n' +
+      '请把 8 个 .onnx 模型文件放到：\\n' + dir + '\\n\\n' +
+      '模型可从作者官方渠道获取：\\n' +
+      'https://github.com/e04/web-deep-cw-decoder\\n' +
+      'https://github.com/e04/deepcw-engine\\n\\n' +
+      '放好后重启软件即可正常解码。',
+    buttons: ['好'],
+  }).catch(() => {});
+}
