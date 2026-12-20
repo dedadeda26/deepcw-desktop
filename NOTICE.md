@@ -1,45 +1,28 @@
 # Attribution & third-party notices
 
-DeepCW Desktop is an unofficial desktop wrapper. It is **not** affiliated with
-or endorsed by the original author.
+DeepCW Desktop is an unofficial desktop wrapper and is not affiliated with the
+original author.
 
-## Decoder engine and models
+## Model files are NOT distributed
 
-- **DeepCW engine / models** — © 2026 **e04**
-  - <https://github.com/e04/web-deep-cw-decoder> (AGPL-3.0-only)
-  - <https://github.com/e04/deepcw-engine> (AGPL-3.0-only)
-- The WASM engine in `app/public/engine/` and the model containers in
-  `app/public/models/` are redistributed **unmodified**, exactly as served by the
-  official web application. They are included so the app can run offline.
-- The model containers carry the original `COPYRIGHT@2026 E04` header and are
-  **not** covered by this repository's license. They remain the property of the
-  author and are included here for personal, non-commercial offline use only.
-  If the author asks for their removal, they will be removed from this
-  repository.
-- All decoding quality comes from that engine and those models; this project
-  only adds the desktop shell, UI, radio control and logging.
+At the request of the DeepCW author (**e04**), the model files previously kept
+in `app/public/models/` have been removed from this repository, from the entire
+Git history, and from every published release asset.
+
+- This project does **not** redistribute the models.
+- Obtain them from the author's official channels:
+  - <https://github.com/e04/web-deep-cw-decoder>
+  - <https://github.com/e04/deepcw-engine>
+- The decoder engine (`app/public/engine/`) remains the official unmodified
+  WASM engine (AGPL-3.0; © 2026 e04).
 
 ## Application code
 
-- Everything else in this repository (Electron main process, React UI, CAT
-  control, WSJT-X UDP output, i18n, build/signing scripts) is released under the
-  **GNU Affero General Public License v3.0** — see [LICENSE](LICENSE).
-  This is required because the project links the AGPL-3.0 engine.
+Everything else (Electron shell, UI, CAT control, WSJT-X UDP, N1MM UDP
+listener, i18n, build/signing scripts) is released under the GNU Affero General
+Public License v3.0 — see [LICENSE](LICENSE).
 
 ## Third-party libraries
 
-| Component | License |
-| --- | --- |
-| Electron | MIT |
-| React / React DOM | MIT |
-| Mantine | MIT |
-| @mantine/hooks | MIT |
-| serialport / @serialport | MIT |
-| Roboto Mono (font) | SIL Open Font License 1.1 |
-| Vite / TypeScript / electron-builder | MIT |
-
-## Data
-
-No user data, credentials or personal information is included in this
-repository. Test recordings in `app/public/test/` are synthetic CW generated for
-this project.
+Electron, React, Mantine, serialport (MIT); Roboto Mono (SIL OFL 1.1);
+Vite, TypeScript, electron-builder (MIT).

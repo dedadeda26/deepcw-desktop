@@ -33,3 +33,7 @@ Thumbs.db
 
 # ---- WorkBuddy project data ---------------------------------------------
 .workbuddy/
+
+# model files are not redistributed (author request)
+app/public/models/
+app/dist/models/

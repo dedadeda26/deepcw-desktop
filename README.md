@@ -88,6 +88,6 @@ npm run dist         # NSIS 安装包
 
 ## 授权
 
-- 解码引擎与模型：© 2026 **e04** — [web-deep-cw-decoder](https://github.com/e04/web-deep-cw-decoder) / [deepcw-engine](https://github.com/e04/deepcw-engine)，AGPL-3.0-only。模型文件为官方网页应用原样分发，版权归作者，仅供个人非商业离线使用，作者要求即移除。
+- 解码引擎与模型：© 2026 **e04** — [web-deep-cw-decoder](https://github.com/e04/web-deep-cw-decoder) / [deepcw-engine](https://github.com/e04/deepcw-engine)，AGPL-3.0-only。模型文件**不随本仓库与发行版分发**（应作者要求已从仓库、Git 历史与所有发行版中删除），请自行向作者官方渠道获取。
 - 本项目代码：AGPL-3.0，见 [LICENSE](LICENSE)；第三方库与字体见 [NOTICE.md](NOTICE.md)。
 - 非官方封装，与原作者无隶属关系。
